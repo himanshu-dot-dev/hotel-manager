@@ -240,13 +240,15 @@ export class HotelManager {
 
     switch (ev.type) {
       case 'booking.created': {
+        const prev = this.state.bookings.get(data.booking_id);
+        if (prev?.status === 'cancelled') break;
+
         const booking = { ...data, status: data.status || 'booked' };
         if (booking.comment) {
           booking._prefs = await analyzeBookingComment(booking.comment, booking);
         }
         this.state.bookings.set(booking.booking_id, booking);
 
-        // Pre-assign a clean, suitable room if available
         if (!booking.room) {
           const room = this.findBestRoom(booking, { requireClean: true });
           if (room) {
@@ -288,7 +290,20 @@ export class HotelManager {
       }
 
       case 'guest.arrived': {
-        const existing = this.state.bookings.get(data.booking_id) || { booking_id: data.booking_id };
+        let existing = this.state.bookings.get(data.booking_id) || { booking_id: data.booking_id };
+        if (!existing.room_type) {
+          try {
+            const bookingsRes = await api.getBookings();
+            const list = Array.isArray(bookingsRes) ? bookingsRes : bookingsRes?.bookings || [];
+            this.state.mergeBookingsSnapshot(list);
+            existing = this.state.bookings.get(data.booking_id) || existing;
+            if (existing.comment && !existing._prefs) {
+              existing._prefs = await analyzeBookingComment(existing.comment, existing);
+            }
+          } catch (err) {
+            this.log(`Failed to refresh bookings on arrival of ${data.booking_id}: ${err.message}`, 'WARN');
+          }
+        }
         existing.status = 'arrived';
         existing.arrivedAt = ev.occurred_at;
         this.state.bookings.set(existing.booking_id, existing);
@@ -387,6 +402,26 @@ export class HotelManager {
 
         const plan = await analyzeNotice(noticeText, this.state.getSummary());
         this.log(`AI Notice Analysis: ${JSON.stringify(plan)}`, 'WARN');
+        for (const act of plan?.recommendedActions || []) {
+          if (act.action === 'avoid_room' && act.room) {
+            this.state.avoidRooms.add(Number(act.room));
+          } else if (act.action === 'move_guest' && act.room) {
+            this.state.avoidRooms.add(Number(act.room));
+            const r = this.state.rooms.get(Number(act.room));
+            const b = r?.occupied_by ? this.state.bookings.get(r.occupied_by) : null;
+            if (b) {
+              const safeRoom = this.findBestRoom(b, { requireClean: true, allowReservedBySelf: false });
+              if (safeRoom) {
+                await this.assignBookingToRoom(b, safeRoom, 'notice evacuation');
+              }
+            }
+          } else if (act.action === 'clean_room' && act.room) {
+            await this.dispatchClean(Number(act.room));
+          } else if (act.action === 'repair_room' && act.room) {
+            this.enqueueRepair(Number(act.room), act.reason || 'notice');
+            await this.processRepairQueue();
+          }
+        }
         break;
       }
 

@@ -90,7 +90,7 @@ function fallbackAnalyzeComment(comment) {
     if (!prefs.preferredFloors) prefs.preferredFloors = [3, 4];
   }
 
-  if (/\b(crib|cot|extra bed|baby|toddler|stroller)\b/.test(lower)) {
+  if (/\b(crib|cot|extra bed|baby|toddler|stroller|bigger bed|bigger room|joining me|two of us|partner)\b/.test(lower)) {
     prefs.minRoomType = 'double';
   }
 
@@ -158,40 +158,38 @@ function fallbackAnalyzeMessage(text) {
   const lower = (text || '').toLowerCase();
   const topics = [];
 
-  if (/\b(broken|not working|doesn't work|does not work|leak|leaking|cold water|no hot water|ac|air con|heater|heating|tv|wifi|lock|door|window|toilet|shower|sink|light|bulb|dirty|stain|smell)\b/.test(lower)) {
+  if (/\b(broken|not working|stopped working|doesn't work|does not work|leak|leaking|cold water|no hot water|air conditioning|ac|air con|heater|heating|tv|wifi|lock|door|window|toilet|shower|sink|light|bulb|dirty|stain|smell|ducha)\b/.test(lower)) {
     topics.push('room_problem');
   }
-  if (/\b(noise|noisy|loud|party|music|barking|construction|banging)\b/.test(lower)) {
+  if (/\b(noise|noisy|loud|party|music|barking|construction|banging|shouting|yelling)\b/.test(lower)) {
     topics.push('noise');
   }
-  if (/\b(late|delayed|after midnight|arriving at|flight delay|evening)\b/.test(lower)) {
+  if (/\b(late|delayed|after midnight|arriving at|flight delay|11pm|evening)\b/.test(lower)) {
     topics.push('late_arrival');
   }
-  if (/\b(early|check in early|arrive early|morning|before)\b/.test(lower)) {
+  if (/\b(early check[- ]?in|check in early|arrive early|before check[- ]?in)\b/.test(lower)) {
     topics.push('early_checkin');
   }
-  if (/\b(refund|money back|reimburse|compensation|discount|charge|overcharged|cancel)\b/.test(lower)) {
+  if (/\b(refund|money back|reimburse|compensation|discount|overcharged)\b/.test(lower)) {
     topics.push('refund');
   }
   if (/\b(lost|left behind|forgot|missing|wallet|phone|charger|bag|jacket|keys)\b/.test(lower)) {
     topics.push('lost_property');
   }
-  if (/\b(hurt|injury|injured|danger|dangerous|fire|smoke|gas|sparks|electrical|blood|slip|fell|locked out|emergency|medical|unsafe|harass|threat)\b/.test(lower)) {
+  if (/\b(hurt|injury|injured|danger|dangerous|fire|smoke|burning|sparks|socket|electrical|gas|blood|slip|fell|locked out|emergency|medical|unsafe|harass|threat)\b/.test(lower)) {
     topics.push('safety');
   }
-  if (topics.length === 0 || /\?/.test(lower)) {
-    if (!topics.includes('question') && topics.length === 0) {
-      topics.push('question');
-    }
+  if (/\?/.test(lower) || topics.length === 0) {
+    topics.push('question');
   }
 
   const escalate = topics.includes('refund') || topics.includes('safety');
   const needsRepair =
     topics.includes('room_problem') &&
-    /\b(broken|not working|doesn't work|does not work|leak|leaking|no hot water|ac|heater|heating|tv|lock|toilet|shower|sink|light|sparks|smoke)\b/.test(lower);
+    /\b(broken|not working|stopped working|doesn't work|does not work|leak|leaking|no hot water|air conditioning|ac|heater|heating|tv|lock|toilet|shower|sink|light|sparks|smoke|burning|ducha)\b/.test(lower);
   const shouldMoveGuest =
     topics.includes('safety') &&
-    /\b(fire|smoke|gas|sparks|electrical|flood|unsafe|uninhabitable|broken lock)\b/.test(lower);
+    /\b(fire|smoke|burning|gas|sparks|socket|electrical|flood|unsafe|uninhabitable|broken lock)\b/.test(lower);
 
   let replyText = 'Thank you for reaching out to us. We have received your message and are looking into this right away.';
   if (topics.includes('safety')) {

@@ -50,17 +50,18 @@ export class HotelState {
       if (!existing) {
         this.bookings.set(b.booking_id, { ...b });
       } else {
-        // Keep our fresher event-driven fields if we already have them, while filling missing fields
         this.bookings.set(b.booking_id, {
-          ...b,
           ...existing,
-          comment: b.comment ?? existing.comment,
-          step_free: b.step_free ?? existing.step_free,
-          room_type: b.room_type ?? existing.room_type,
-          children: b.children ?? existing.children,
-          nights: b.nights ?? existing.nights,
-          arrival_time: b.arrival_time ?? existing.arrival_time,
-          checkout_due: b.checkout_due ?? existing.checkout_due,
+          ...b,
+          status:
+            existing.status === 'arrived' ||
+            existing.status === 'checked_in' ||
+            existing.status === 'cancelled' ||
+            existing.status === 'checked_out'
+              ? existing.status
+              : b.status,
+          room: existing.room ?? b.room,
+          _prefs: existing._prefs,
         });
       }
     }

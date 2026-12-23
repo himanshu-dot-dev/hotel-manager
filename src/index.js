@@ -163,16 +163,26 @@ async function main() {
         }
       }
 
-      if (tick % 20 === 0) {
+      if (tick % 5 === 0) {
         const bookingsRes = await api.getBookings();
         const bookingsList = Array.isArray(bookingsRes) ? bookingsRes : bookingsRes?.bookings || [];
         state.mergeBookingsSnapshot(bookingsList);
+        for (const b of state.bookings.values()) {
+          if (b.comment && !b._prefs) {
+            b._prefs = await analyzeBookingComment(b.comment, b);
+          }
+        }
       }
 
       await manager.ensureArrivedGuestsHaveRooms();
       await manager.processCleaningQueue();
       await manager.processRepairQueue();
     } catch (err) {
+      if (err.status === 410) {
+        manager.log('Hotel day has FINISHED (410). Stopping loop.');
+        state.finished = true;
+        break;
+      }
       manager.log(`Loop error: ${err.message}`, 'ERROR');
     }
   }

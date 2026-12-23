@@ -8,7 +8,7 @@ export const HOTEL_API_KEY = process.env.HOTEL_API_KEY || '';
 export const AI_PROVIDER = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
 export const AI_API_KEY = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || '';
 export const AI_MODEL =
-  process.env.AI_MODEL || (AI_PROVIDER === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
+  process.env.AI_MODEL || (AI_PROVIDER === 'openai' ? 'gpt-4o-mini' : 'gemini-3.5-flash-lite');
 export const AI_BASE_URL = (
   process.env.AI_BASE_URL ||
   (AI_PROVIDER === 'openai'
