@@ -3,33 +3,15 @@ export class HotelState {
     this.hotelTime = null;
     this.finished = false;
     this.lastEventId = 0;
-
-    // roomNumber -> { room, floor, type, occupied_by, clean, cleaner_inside, repair_in_progress, out_of_service }
     this.rooms = new Map();
-
-    // booking_id -> booking object
     this.bookings = new Map();
-
-    // Dirty rooms waiting for cleaning: Map<roomNumber, { room, dirtySince }>
     this.dirtyRooms = new Map();
-
-    // Rooms currently being cleaned (Set<roomNumber>)
     this.activeCleaners = new Set();
-
-    // Repair queue: array of { room, reason, addedAt }
     this.repairQueue = [];
     this.activeRepairs = new Set();
-
-    // Replied message IDs
     this.repliedMessages = new Set();
-
-    // Processed event IDs (extra safety against duplicates)
     this.processedEvents = new Set();
-
-    // Notices
     this.notices = [];
-
-    // Rooms flagged to avoid (e.g. from notice or pending repair)
     this.avoidRooms = new Set();
   }
 

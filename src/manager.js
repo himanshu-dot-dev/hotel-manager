@@ -58,38 +58,27 @@ export class HotelManager {
 
     for (const r of this.state.rooms.values()) {
       if (!this.isRoomSuitable(r, booking)) continue;
-      if (this.state.avoidRooms.has(r.room)) continue;
-      if (this.state.activeRepairs.has(r.room)) continue;
-
-      // Must not be occupied by someone else
+      if (this.state.avoidRooms.has(r.room) || this.state.activeRepairs.has(r.room)) continue;
       if (r.occupied_by && r.occupied_by !== booking.booking_id) continue;
-
-      // Must not be reserved by another active booking
       if (this.isRoomReservedByOther(r.room, booking.booking_id)) continue;
-
       if (!allowReservedBySelf && booking.room === r.room) continue;
-
       if (requireClean && (!r.clean || r.cleaner_inside)) continue;
 
       let score = 0;
-
-      // Cleanliness
       if (r.clean && !r.cleaner_inside) score += 1000;
       else if (r.cleaner_inside) score += 200;
 
-      // Exact room size match (preserve larger rooms for larger bookings)
       const roomRank = ROOM_TYPE_RANK[r.type] || 1;
       const diff = roomRank - requiredRank;
       if (diff === 0) score += 100;
       else if (diff === 1) score += 20;
       else score += 5;
 
-      // Save Floor 1 for step_free guests if this guest doesn't need step_free
+      // Preserve Floor 1 for step_free guests
       if (!mustStepFree && r.floor !== 1) {
         score += 25;
       }
 
-      // Comment preferences
       if (prefs.preferRoomNumbers?.includes(r.room)) score += 300;
       if (prefs.avoidRoomNumbers?.includes(r.room)) score -= 500;
       if (prefs.preferredFloors?.includes(r.floor)) score += 150;
@@ -149,19 +138,17 @@ export class HotelManager {
       const bestClean = this.findBestRoom(booking, { requireClean: true });
       if (bestClean) {
         const ok = await this.assignBookingToRoom(booking, bestClean, 'arrived guest');
-        if (ok) {
-          booking.status = 'checked_in';
-        }
-      } else {
-        // No clean room right now: find a dirty suitable room and prioritize cleaning it!
-        const bestDirty = this.findBestRoom(booking, { requireClean: false });
-        if (bestDirty && !bestDirty.cleaner_inside && !bestDirty.occupied_by) {
-          this.log(
-            `Arrived guest ${booking.booking_id} waiting — prioritizing clean of Room ${bestDirty.room}`,
-            'WARN'
-          );
-          await this.dispatchClean(bestDirty.room);
-        }
+        if (ok) booking.status = 'checked_in';
+        continue;
+      }
+
+      const bestDirty = this.findBestRoom(booking, { requireClean: false });
+      if (bestDirty && !bestDirty.cleaner_inside && !bestDirty.occupied_by) {
+        this.log(
+          `Arrived guest ${booking.booking_id} waiting — prioritizing clean of Room ${bestDirty.room}`,
+          'WARN'
+        );
+        await this.dispatchClean(bestDirty.room);
       }
     }
   }

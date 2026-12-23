@@ -50,11 +50,9 @@ function fallbackAnalyzeComment(comment) {
 
   if (!lower) return prefs;
 
-  if (/\b(ground floor|first floor|floor 1|no stairs|step[- ]?free|wheelchair|mobility|crutches|elevator|lift)\b/.test(lower)) {
-    if (/\b(ground floor|first floor|floor 1|no stairs|step[- ]?free|wheelchair|mobility|crutches)\b/.test(lower)) {
-      prefs.preferredFloors = [1];
-      prefs.mustStepFree = /\b(no stairs|step[- ]?free|wheelchair|mobility|crutches)\b/.test(lower);
-    }
+  if (/\b(ground floor|first floor|floor 1|no stairs|step[- ]?free|wheelchair|mobility|crutches)\b/.test(lower)) {
+    prefs.preferredFloors = [1];
+    prefs.mustStepFree = /\b(no stairs|step[- ]?free|wheelchair|mobility|crutches)\b/.test(lower);
   }
   if (/\b(top floor|4th floor|fourth floor|floor 4|highest floor)\b/.test(lower)) {
     prefs.preferredFloors = [4];
@@ -73,7 +71,6 @@ function fallbackAnalyzeComment(comment) {
     prefs.minRoomType = 'double';
   }
 
-  // Extract explicit room numbers like "room 203"
   const roomMatches = lower.match(/\b[1-4]0[1-5]\b/g);
   if (roomMatches) {
     if (/\b(not|avoid|except|other than)\b/.test(lower)) {

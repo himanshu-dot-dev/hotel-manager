@@ -18,7 +18,6 @@ async function syncRoomsAndBookings(state, manager) {
   const bookingsList = Array.isArray(bookingsRes) ? bookingsRes : bookingsRes?.bookings || [];
   state.mergeBookingsSnapshot(bookingsList);
 
-  // Parse comments for any newly discovered bookings that have comments
   for (const b of state.bookings.values()) {
     if (b.comment && !b._prefs) {
       b._prefs = await analyzeBookingComment(b.comment, b);
@@ -38,7 +37,7 @@ async function drainEvents(state, manager) {
     }
 
     const next = res?.next;
-    if (next !== undefined && next !== null && next !== state.lastEventId && events.length > 0) {
+    if (next != null && next !== state.lastEventId && events.length > 0) {
       state.lastEventId = next;
     } else {
       break;
@@ -126,7 +125,6 @@ async function main() {
   manager.log(`Starting Hotel Manager Bot (Gemini AI: ${GEMINI_API_KEY ? 'ENABLED' : 'FALLBACK MODE'})`);
   setupInteractiveCLI(state, manager);
 
-  // Initial check
   const statusRes = await api.getStatus();
   if (statusRes?.hotel_time) state.hotelTime = statusRes.hotel_time;
   state.finished = Boolean(statusRes?.finished);
