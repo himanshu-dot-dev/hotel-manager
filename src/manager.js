@@ -286,20 +286,7 @@ export class HotelManager {
       }
 
       case 'guest.arrived': {
-        let existing = this.state.bookings.get(data.booking_id) || { booking_id: data.booking_id };
-        if (!existing.room_type) {
-          try {
-            const bookingsRes = await api.getBookings();
-            const list = Array.isArray(bookingsRes) ? bookingsRes : bookingsRes?.bookings || [];
-            this.state.mergeBookingsSnapshot(list);
-            existing = this.state.bookings.get(data.booking_id) || existing;
-            if (existing.comment && !existing._prefs) {
-              existing._prefs = await analyzeBookingComment(existing.comment, existing);
-            }
-          } catch (err) {
-            this.log(`Failed to refresh bookings on arrival of ${data.booking_id}: ${err.message}`, 'WARN');
-          }
-        }
+        const existing = this.state.bookings.get(data.booking_id) || { booking_id: data.booking_id };
         existing.status = 'arrived';
         existing.arrivedAt = ev.occurred_at;
         this.state.bookings.set(existing.booking_id, existing);
