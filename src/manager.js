@@ -32,10 +32,8 @@ export class HotelManager {
 
   isRoomSuitable(roomObj, booking) {
     const prefs = booking._prefs || {};
-    const requiredRank = Math.max(
-      ROOM_TYPE_RANK[booking.room_type] || 1,
-      ROOM_TYPE_RANK[prefs.minRoomType] || 1
-    );
+    const baseRank = booking.room_type ? ROOM_TYPE_RANK[booking.room_type] || 1 : 2;
+    const requiredRank = Math.max(baseRank, ROOM_TYPE_RANK[prefs.minRoomType] || 1);
     const roomRank = ROOM_TYPE_RANK[roomObj.type] || 1;
     if (roomRank < requiredRank) return false;
 
@@ -47,10 +45,8 @@ export class HotelManager {
 
   findBestRoom(booking, { requireClean = true, allowReservedBySelf = true } = {}) {
     const prefs = booking._prefs || {};
-    const requiredRank = Math.max(
-      ROOM_TYPE_RANK[booking.room_type] || 1,
-      ROOM_TYPE_RANK[prefs.minRoomType] || 1
-    );
+    const baseRank = booking.room_type ? ROOM_TYPE_RANK[booking.room_type] || 1 : 2;
+    const requiredRank = Math.max(baseRank, ROOM_TYPE_RANK[prefs.minRoomType] || 1);
     const mustStepFree = Boolean(booking.step_free || prefs.mustStepFree);
 
     let bestRoom = null;
@@ -380,14 +376,6 @@ export class HotelManager {
           this.enqueueRepair(targetRoom, text);
           await this.processRepairQueue();
         }
-
-        if (analysis.shouldMoveGuest && booking && booking.room) {
-          const safeRoom = this.findBestRoom(booking, { requireClean: true, allowReservedBySelf: false });
-          if (safeRoom) {
-            this.state.avoidRooms.add(booking.room);
-            await this.assignBookingToRoom(booking, safeRoom, 'safety/uninhabitable room move');
-          }
-        }
         break;
       }
 
@@ -402,26 +390,55 @@ export class HotelManager {
 
         const plan = await analyzeNotice(noticeText, this.state.getSummary());
         this.log(`AI Notice Analysis: ${JSON.stringify(plan)}`, 'WARN');
-        for (const act of plan?.recommendedActions || []) {
-          if (act.action === 'avoid_room' && act.room) {
-            this.state.avoidRooms.add(Number(act.room));
-          } else if (act.action === 'move_guest' && act.room) {
-            this.state.avoidRooms.add(Number(act.room));
-            const r = this.state.rooms.get(Number(act.room));
-            const b = r?.occupied_by ? this.state.bookings.get(r.occupied_by) : null;
+
+        const actions = [...(plan?.recommendedActions || [])];
+        // Ensure explicit room numbers in evacuation/clean notices are always acted on
+        const mentionedRooms = noticeText.match(/\b[1-4]0[1-5]\b/g) || [];
+        if (mentionedRooms.length > 0 && /\b(empty|clean|move|moved|vacate|evacuate|inspect|inspector)\b/i.test(noticeText)) {
+          for (const rm of mentionedRooms) {
+            const rmNum = Number(rm);
+            if (!actions.some((a) => a.action === 'move_guest' && Number(a.room) === rmNum)) {
+              actions.push({ action: 'move_guest', room: rmNum, reason: 'notice room evacuation' });
+            }
+            if (!actions.some((a) => a.action === 'clean_room' && Number(a.room) === rmNum)) {
+              actions.push({ action: 'clean_room', room: rmNum, reason: 'notice room clean' });
+            }
+          }
+        }
+
+        for (const act of actions) {
+          const rmNum = Number(act.room);
+          if (!rmNum) continue;
+          if (act.action === 'avoid_room') {
+            this.state.avoidRooms.add(rmNum);
+          } else if (act.action === 'move_guest') {
+            this.state.avoidRooms.add(rmNum);
+            const r = this.state.rooms.get(rmNum);
+            const occupantId = r?.occupied_by;
+            const b =
+              (occupantId ? this.state.bookings.get(occupantId) : null) ||
+              Array.from(this.state.bookings.values()).find(
+                (x) => x.room === rmNum && x.status !== 'cancelled' && x.status !== 'checked_out'
+              );
             if (b) {
               const safeRoom = this.findBestRoom(b, { requireClean: true, allowReservedBySelf: false });
               if (safeRoom) {
                 await this.assignBookingToRoom(b, safeRoom, 'notice evacuation');
+                if (r) {
+                  r.occupied_by = null;
+                  r.clean = false;
+                  this.state.dirtyRooms.set(rmNum, { room: rmNum, dirtySince: ev.occurred_at || Date.now() });
+                }
               }
             }
-          } else if (act.action === 'clean_room' && act.room) {
-            await this.dispatchClean(Number(act.room));
-          } else if (act.action === 'repair_room' && act.room) {
-            this.enqueueRepair(Number(act.room), act.reason || 'notice');
+          } else if (act.action === 'clean_room') {
+            await this.dispatchClean(rmNum);
+          } else if (act.action === 'repair_room') {
+            this.enqueueRepair(rmNum, act.reason || 'notice');
             await this.processRepairQueue();
           }
         }
+        await this.processCleaningQueue();
         break;
       }
 

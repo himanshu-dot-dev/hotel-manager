@@ -398,7 +398,7 @@ test('End-to-end black-box test of Hotel Manager bot covering all requirements',
     assert.ok(r3.topics.includes('room_problem'));
     assert.equal(r4.escalate, false);
 
-    // B2 should have been moved from the smoking room, and only 1 repair dispatched so far!
+    // Only 1 repair dispatched so far (2nd waits for repair.finished)
     assert.equal(hotel.state.actions.repairs.length, 1);
 
     // Finish first repair -> second repair should automatically dispatch

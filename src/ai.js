@@ -298,7 +298,9 @@ ${JSON.stringify(noticeText)}
 Current hotel state summary:
 ${JSON.stringify(hotelSummary)}
 
-Explain clearly what needs to be done and by what deadline, and list any specific API actions (assign/move room, clean room, repair room) if rooms or guests are named.
+INSTRUCTIONS:
+- If specific rooms must be empty/clean or have guests moved/evacuated, you MUST output BOTH "move_guest" and "clean_room" actions for EACH room number mentioned.
+- If a floor is closed, output "move_guest" for each room on that floor.
 Return JSON:
 {
   "deadline": string | null,
@@ -314,12 +316,20 @@ Return JSON:
 }`;
 
   const aiResult = await callAIJSON(prompt);
-  if (!aiResult) {
-    return {
-      deadline: null,
-      summary: noticeText,
-      recommendedActions: [{ action: 'manual_check', room: null, booking_id: null, reason: noticeText }],
-    };
+  if (aiResult && Array.isArray(aiResult.recommendedActions)) {
+    return aiResult;
   }
-  return aiResult;
+
+  const actions = [];
+  const roomMatches = (noticeText || '').match(/\b[1-4]0[1-5]\b/g) || [];
+  const lower = (noticeText || '').toLowerCase();
+  if (roomMatches.length > 0 && /\b(empty|clean|move|moved|vacate|evacuate|inspect|inspector|closed)\b/.test(lower)) {
+    for (const rm of roomMatches) {
+      actions.push({ action: 'move_guest', room: Number(rm), booking_id: null, reason: noticeText });
+      actions.push({ action: 'clean_room', room: Number(rm), booking_id: null, reason: noticeText });
+    }
+  } else {
+    actions.push({ action: 'manual_check', room: null, booking_id: null, reason: noticeText });
+  }
+  return { deadline: null, summary: noticeText, recommendedActions: actions };
 }
