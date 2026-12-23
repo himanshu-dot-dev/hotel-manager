@@ -1,7 +1,7 @@
 import readline from 'node:readline';
 import { api } from './api.js';
 import { analyzeBookingComment } from './ai.js';
-import { GEMINI_API_KEY, POLL_INTERVAL_MS } from './config.js';
+import { AI_API_KEY, AI_MODEL, AI_PROVIDER, POLL_INTERVAL_MS } from './config.js';
 import { HotelState } from './hotelState.js';
 import { HotelManager } from './manager.js';
 
@@ -122,7 +122,9 @@ async function main() {
   const state = new HotelState();
   const manager = new HotelManager(state);
 
-  manager.log(`Starting Hotel Manager Bot (Gemini AI: ${GEMINI_API_KEY ? 'ENABLED' : 'FALLBACK MODE'})`);
+  manager.log(
+    `Starting Hotel Manager Bot (AI: ${AI_API_KEY ? `${AI_PROVIDER}/${AI_MODEL}` : 'FALLBACK MODE'})`
+  );
   setupInteractiveCLI(state, manager);
 
   const statusRes = await api.getStatus();

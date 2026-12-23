@@ -5,7 +5,16 @@ export const HOTEL_API_BASE = (
 ).replace(/\/+$/, '');
 
 export const HOTEL_API_KEY = process.env.HOTEL_API_KEY || '';
-export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+export const AI_PROVIDER = (process.env.AI_PROVIDER || 'gemini').toLowerCase();
+export const AI_API_KEY = process.env.AI_API_KEY || process.env.GEMINI_API_KEY || '';
+export const AI_MODEL =
+  process.env.AI_MODEL || (AI_PROVIDER === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
+export const AI_BASE_URL = (
+  process.env.AI_BASE_URL ||
+  (AI_PROVIDER === 'openai'
+    ? 'https://api.openai.com/v1'
+    : 'https://generativelanguage.googleapis.com/v1beta')
+).replace(/\/+$/, '');
 
 export const ROOM_TYPE_RANK = {
   single: 1,

@@ -1,13 +1,37 @@
-import { GEMINI_API_KEY, VALID_TOPICS } from './config.js';
+import { AI_API_KEY, AI_BASE_URL, AI_MODEL, AI_PROVIDER, VALID_TOPICS } from './config.js';
 
-const GEMINI_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
-
-async function callGeminiJSON(prompt) {
-  if (!GEMINI_API_KEY) return null;
+async function callAIJSON(prompt) {
+  if (!AI_API_KEY) return null;
 
   try {
-    const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(GEMINI_API_KEY)}`, {
+    if (AI_PROVIDER === 'openai') {
+      const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${AI_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: AI_MODEL,
+          temperature: 0.1,
+          response_format: { type: 'json_object' },
+          messages: [{ role: 'user', content: prompt }],
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        console.warn(`[AI] OpenAI API error (${res.status}): ${errText.slice(0, 200)}`);
+        return null;
+      }
+
+      const data = await res.json();
+      const rawText = data?.choices?.[0]?.message?.content;
+      return rawText ? JSON.parse(rawText) : null;
+    }
+
+    const url = `${AI_BASE_URL}/models/${encodeURIComponent(AI_MODEL)}:generateContent?key=${encodeURIComponent(AI_API_KEY)}`;
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -27,10 +51,9 @@ async function callGeminiJSON(prompt) {
 
     const data = await res.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) return null;
-    return JSON.parse(rawText);
+    return rawText ? JSON.parse(rawText) : null;
   } catch (err) {
-    console.warn(`[AI] Gemini call failed, using rule-based fallback: ${err.message}`);
+    console.warn(`[AI] ${AI_PROVIDER} call failed, using rule-based fallback: ${err.message}`);
     return null;
   }
 }
@@ -110,7 +133,7 @@ Return JSON with exact keys:
   "summary": string
 }`;
 
-  const aiResult = await callGeminiJSON(prompt);
+  const aiResult = await callAIJSON(prompt);
   if (!aiResult) return fallbackAnalyzeComment(comment);
 
   return {
@@ -236,7 +259,7 @@ Return JSON with exact keys:
   "replyText": string
 }`;
 
-  const aiResult = await callGeminiJSON(prompt);
+  const aiResult = await callAIJSON(prompt);
   if (!aiResult) return fallbackAnalyzeMessage(messageText);
 
   let topics = Array.isArray(aiResult.topics)
@@ -292,7 +315,7 @@ Return JSON:
   ]
 }`;
 
-  const aiResult = await callGeminiJSON(prompt);
+  const aiResult = await callAIJSON(prompt);
   if (!aiResult) {
     return {
       deadline: null,
